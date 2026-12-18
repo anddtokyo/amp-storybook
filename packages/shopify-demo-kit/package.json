@@ -1,0 +1,88 @@
+{
+  "name": "@anddtokyo/shopify-demo-kit",
+  "version": "0.1.0",
+  "description": "Shopify アプリのデモ用 Storybook の共通の道具（紙芝居・時刻の固定・幅合わせ・App Bridge の作り物・Polaris web components・確認と撮影）",
+  "license": "UNLICENSED",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/anddtokyo/amp-storybook.git",
+    "directory": "packages/shopify-demo-kit"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "files": [
+    "dist",
+    "bin",
+    "README.md"
+  ],
+  "sideEffects": [
+    "*.css"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./react": {
+      "types": "./dist/react.d.ts",
+      "default": "./dist/react.js"
+    },
+    "./app-bridge-v3": {
+      "types": "./dist/app-bridge-v3.d.ts",
+      "default": "./dist/app-bridge-v3.js"
+    },
+    "./msw": {
+      "types": "./dist/msw.d.ts",
+      "default": "./dist/msw.js"
+    },
+    "./fonts.css": "./dist/fonts.css",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "shopify-demo-kit": "./bin/shopify-demo-kit.mjs"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && cp src/fonts.css dist/fonts.css",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fontsource/noto-sans-jp": "^5.3.2"
+  },
+  "peerDependencies": {
+    "msw": "^2.0.0",
+    "playwright": ">=1.40.0",
+    "react": ">=17.0.0",
+    "react-router-dom": ">=6.0.0"
+  },
+  "peerDependenciesMeta": {
+    "msw": {
+      "optional": true
+    },
+    "playwright": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "react-router-dom": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^18.3.0",
+    "happy-dom": "^21.0.4",
+    "msw": "2.15.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.30.0",
+    "typescript": "~5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,37 @@
+# アプリのリポジトリに置く、呼び出しの見本（.github/workflows/demo-storybook.yml として置く）。
+# 中身は amp-storybook の共通ワークフローにあり、ここには「どこにあるか」「アプリの依存の入れ方」だけを書く。
+# 例は配送カスタム.amp（デモ用 Storybook は web/frontend/storybook/）。
+name: Demo Storybook
+
+on:
+  pull_request:
+    paths:
+      - web/frontend/**
+      - .github/workflows/demo-storybook.yml
+  push:
+    branches: [master]
+    paths:
+      - web/frontend/**
+      - .github/workflows/demo-storybook.yml
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  demo:
+    permissions:
+      contents: read
+      packages: read
+    # 版を固定するときは @main の代わりにタグかコミットを書く
+    uses: anddtokyo/amp-storybook/.github/workflows/demo-storybook.yml@main
+    secrets: inherit
+    with:
+      app_slug: shipping-custom
+      working_directory: web/frontend/storybook
+      # 画面の部品（@anddtokyo/*）を入れる。リポジトリの .npmrc に書かれたトークンは消し、NODE_AUTH_TOKEN を使う
+      prepare_directory: web/frontend
+      prepare_command: |
+        sed -i '/^\/\/npm\.pkg\.github\.com\/:_authToken=/d' ../../.npmrc
+        yarn install --non-interactive

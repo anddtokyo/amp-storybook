@@ -1,0 +1,22 @@
+{
+  "name": "hub",
+  "private": true,
+  "type": "module",
+  "description": "デモ用 Storybook のハブ（https://demo.amp.tokyo/）。各アプリの Storybook を Composition（refs）で一覧にする",
+  "scripts": {
+    "storybook": "storybook dev -p 6006",
+    "build": "storybook build -o storybook-static",
+    "assemble": "node scripts/assemble.mjs",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "devDependencies": {
+    "@storybook/react-vite": "^11.0.7",
+    "@types/react": "^18.3.0",
+    "playwright": "^1.66.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "storybook": "^11.0.7",
+    "typescript": "~5.9.3",
+    "vite": "^8.4.4"
+  }
+}

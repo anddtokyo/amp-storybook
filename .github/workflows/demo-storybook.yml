@@ -1,0 +1,215 @@
+name: Demo Storybook (reusable)
+
+# 各アプリのリポジトリから呼ぶ、デモ用 Storybook の組み立て・確認・PR プレビュー。
+# アプリ側には呼び出しの短いファイルだけを置く（見本: examples/caller-workflow.yml、手順: docs/add-an-app.md）。
+#
+# することの順:
+#   1. アプリの依存を入れる（prepare_command。アプリごとに違うので呼ぶ側が書く）
+#   2. デモ用 Storybook（working_directory）の依存を入れ、組み立てる
+#   3. 紙芝居が最後まで動くか確かめる（幅ごと。shopify-demo-kit check）
+#   4. 紙芝居を動画に撮る（shopify-demo-kit record）
+#   5. 組み立てを artifact「demo-storybook」に残す（ハブが取りに行く。名前は変えない）
+#   6. PR なら Cloudflare Pages のプレビューに上げる（<app_slug>-pr-<番号> のブランチ）
+#
+# 呼ぶ側の権限: permissions に contents: read と packages: read（shopify-demo-kit を GitHub Packages から入れる）。
+# 呼ぶ側のシークレット（secrets: inherit で渡す。無ければその手順を飛ばす）:
+#   NPM_PAT               アプリの依存に GitHub Packages の別リポジトリのものがあるとき（classic、read:packages）
+#   CLOUDFLARE_API_TOKEN  PR プレビュー用（Cloudflare Pages の編集だけ）
+#   CLOUDFLARE_ACCOUNT_ID PR プレビュー用（inputs.cloudflare_account_id でもよい）
+on:
+  workflow_call:
+    inputs:
+      app_slug:
+        description: 公開の URL に使う名前（/<app_slug>/）。and.d サイトのアプリの slug にそろえる（例 shipping-custom）
+        required: true
+        type: string
+      working_directory:
+        description: デモ用 Storybook のパッケージの場所（例 web/frontend/storybook）
+        required: true
+        type: string
+      node_version_file:
+        description: Node の版を書いたファイル（リポジトリ直下からの場所）
+        required: false
+        type: string
+        default: .nvmrc
+      prepare_directory:
+        description: prepare_command を動かす場所
+        required: false
+        type: string
+        default: .
+      prepare_command:
+        description: デモ用 Storybook の前に動かすコマンド（アプリの依存を入れるなど）。環境変数 NODE_AUTH_TOKEN・NPM_PAT が使える
+        required: false
+        type: string
+        default: ""
+      build_script:
+        description: 組み立ての npm スクリプト名（storybook-static/ に出すもの）
+        required: false
+        type: string
+        default: build-storybook
+      check_widths:
+        description: 紙芝居を確かめる iframe の幅（px、空白区切り）
+        required: false
+        type: string
+        default: "1150 720"
+      record:
+        description: 紙芝居を gif と mp4 に撮るか
+        required: false
+        type: boolean
+        default: true
+      preview:
+        description: PR のとき Cloudflare Pages のプレビューに上げるか
+        required: false
+        type: boolean
+        default: true
+      cloudflare_project:
+        description: プレビューを上げる Cloudflare Pages のプロジェクト
+        required: false
+        type: string
+        default: amp-demo
+      cloudflare_account_id:
+        description: Cloudflare のアカウント ID（シークレット CLOUDFLARE_ACCOUNT_ID でもよい）
+        required: false
+        type: string
+        default: ""
+    secrets:
+      NPM_PAT:
+        required: false
+      CLOUDFLARE_API_TOKEN:
+        required: false
+      CLOUDFLARE_ACCOUNT_ID:
+        required: false
+    outputs:
+      preview_url:
+        description: PR プレビューの URL（上げなかったときは空）
+        value: ${{ jobs.build.outputs.preview_url }}
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  build:
+    name: Build and check demos
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    outputs:
+      preview_url: ${{ steps.preview.outputs.url }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ inputs.working_directory }}
+    env:
+      # @anddtokyo/* を GitHub Packages から入れるトークン。NPM_PAT があればそれ、無ければこの実行の GITHUB_TOKEN。
+      # GITHUB_TOKEN で入れるには、パッケージの設定「Manage Actions access」にこのリポジトリを足しておく（docs/add-an-app.md）
+      NODE_AUTH_TOKEN: ${{ secrets.NPM_PAT || github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: ${{ inputs.node_version_file }}
+
+      # npm が @anddtokyo/* を GitHub Packages から取るようにする（トークンは上の NODE_AUTH_TOKEN を読む）
+      - name: GitHub Packages の設定
+        working-directory: .
+        run: |
+          npmrc="$RUNNER_TEMP/demo-npmrc"
+          {
+            echo "@anddtokyo:registry=https://npm.pkg.github.com"
+            echo '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}'
+          } > "$npmrc"
+          echo "NPM_CONFIG_USERCONFIG=$npmrc" >> "$GITHUB_ENV"
+
+      - name: アプリの依存を入れる
+        if: inputs.prepare_command != ''
+        working-directory: ${{ inputs.prepare_directory }}
+        env:
+          NPM_PAT: ${{ secrets.NPM_PAT }}
+          PREPARE_COMMAND: ${{ inputs.prepare_command }}
+        run: bash -eo pipefail -c "$PREPARE_COMMAND"
+
+      - name: デモ用 Storybook の依存を入れる
+        run: npm ci
+
+      - name: 組み立てる
+        env:
+          STORYBOOK_DISABLE_TELEMETRY: "1"
+          BUILD_SCRIPT: ${{ inputs.build_script }}
+        run: npm run "$BUILD_SCRIPT"
+
+      - name: 撮影の準備（Chromium・日本語フォント・ffmpeg）
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-cjk ffmpeg
+          npx playwright install --with-deps chromium
+
+      - name: 紙芝居が最後まで動くか確かめる
+        id: check
+        env:
+          WIDTHS: ${{ inputs.check_widths }}
+        run: |
+          set -o pipefail
+          failed=0
+          for w in $WIDTHS; do
+            echo "::group::幅 ${w}px"
+            npx shopify-demo-kit check --width "$w" | tee "check-$w.log" || failed=1
+            echo "::endgroup::"
+          done
+          {
+            echo "### 紙芝居の確認（${{ inputs.app_slug }}）"
+            for w in $WIDTHS; do
+              echo ""
+              echo "幅 ${w}px"
+              echo '```'
+              grep -E '^(OK|NG) |^    ' "check-$w.log" || true
+              echo '```'
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "failed=$failed" >> "$GITHUB_OUTPUT"
+
+      - name: 紙芝居を動画に撮る
+        if: inputs.record
+        run: npx shopify-demo-kit record || true
+
+      - name: 確認の画像と動画を残す
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: demo-check-output
+          path: ${{ inputs.working_directory }}/check-output/
+          if-no-files-found: ignore
+
+      # ハブ（amp-storybook の publish-hub.yml）が、この名前で取りに行く。変えない
+      - name: 組み立てた Storybook を残す
+        uses: actions/upload-artifact@v7
+        with:
+          name: demo-storybook
+          path: ${{ inputs.working_directory }}/storybook-static/
+
+      - name: プレビューに上げる（Cloudflare Pages）
+        id: preview
+        if: github.event_name == 'pull_request' && inputs.preview
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ inputs.cloudflare_account_id || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PROJECT: ${{ inputs.cloudflare_project }}
+          BRANCH: ${{ inputs.app_slug }}-pr-${{ github.event.pull_request.number }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::notice::CLOUDFLARE_API_TOKEN か CLOUDFLARE_ACCOUNT_ID が無いので、プレビューには上げない"
+            exit 0
+          fi
+          # プロジェクトが無ければ作る（2 回目以降は「もうある」で失敗するので無視する）
+          npx wrangler@4 pages project create "$PROJECT" --production-branch main >/dev/null 2>&1 || true
+          npx wrangler@4 pages deploy storybook-static --project-name "$PROJECT" --branch "$BRANCH" --commit-hash "$GITHUB_SHA" --commit-dirty=true | tee deploy.log
+          # pages.dev の名前が他と重なると末尾に文字が付くので、URL は wrangler の出力から拾う。ブランチ名の URL を先に出す
+          url=$(grep -oE "https://${BRANCH}\.[^ ]+\.pages\.dev" deploy.log | head -1)
+          [ -n "$url" ] || url=$(grep -oE 'https://[^ ]+\.pages\.dev' deploy.log | head -1)
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          { echo "### プレビュー"; echo "$url"; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 確認の結果
+        if: steps.check.outputs.failed == '1'
+        run: |
+          echo "::error::紙芝居が最後まで動かなかったストーリーがある（上の「紙芝居が最後まで動くか確かめる」と artifact demo-check-output を見る）"
+          exit 1
