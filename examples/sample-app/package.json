@@ -1,0 +1,34 @@
+{
+  "name": "sample-app-demo",
+  "private": true,
+  "type": "module",
+  "description": "shopify-demo-kit の見本。アプリの storybook/ はこの形で作る。CI で共通ワークフローとハブを通しで確かめるのにも使う",
+  "scripts": {
+    "storybook": "storybook dev -p 6007",
+    "build-storybook": "storybook build -o storybook-static",
+    "check-demos": "shopify-demo-kit check",
+    "record-demos": "shopify-demo-kit record",
+    "msw:init": "msw init public --no-save"
+  },
+  "devDependencies": {
+    "@anddtokyo/shopify-demo-kit": "file:../../packages/shopify-demo-kit",
+    "@storybook/react-vite": "^11.0.7",
+    "@types/react": "^18.3.0",
+    "msw": "2.15.0",
+    "msw-storybook-addon": "^3.0.4",
+    "playwright": "^1.66.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "storybook": "^11.0.7",
+    "typescript": "~5.9.3",
+    "vite": "^8.4.4"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "msw": {
+    "workerDirectory": [
+      "public"
+    ]
+  }
+}

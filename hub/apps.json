@@ -1,0 +1,15 @@
+{
+  "$comment": "ハブに並べるアプリ。slug は公開の URL（/<slug>/）と and.d サイトのアプリのページ（/amp/<slug>/）にそろえる。title はハブの一覧での名前。stories は外（ヘルプ・概要ページ・撮影）から参照する story id で、公開するときに無ければ止める。どこから取るか（リポジトリ・workflow）は公開しない値なので、ここではなく amp-storybook のシークレット DEMO_APP_SOURCES に書く（docs/setup.md）。",
+  "apps": [
+    {
+      "slug": "shipping-custom",
+      "title": "配送カスタム.amp",
+      "stories": [
+        "hide-method-by-tag--demo",
+        "combine-conditions--demo",
+        "storefront-hide-method-by-tag--demo",
+        "storefront-combine-conditions--demo"
+      ]
+    }
+  ]
+}

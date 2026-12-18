@@ -1,0 +1,16 @@
+{
+  "name": "amp-storybook",
+  "private": true,
+  "description": ".amp シリーズのデモ用 Storybook の共通の道具（shopify-demo-kit）と、各アプリのデモをまとめて公開するハブ",
+  "workspaces": [
+    "packages/*",
+    "hub"
+  ],
+  "scripts": {
+    "build": "npm run build -w @anddtokyo/shopify-demo-kit && npm run build -w hub",
+    "test": "npm test -w @anddtokyo/shopify-demo-kit"
+  },
+  "engines": {
+    "node": ">=22.12"
+  }
+}

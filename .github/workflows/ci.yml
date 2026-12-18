@@ -1,0 +1,87 @@
+name: CI
+
+# このリポジトリの確かめ。
+#   kit:    shopify-demo-kit の型・単体テスト・組み立て
+#   sample: 見本のアプリ（examples/sample-app）を、各アプリが呼ぶのと同じ共通ワークフローで組み立て・確認する
+#   hub:    見本のアプリを載せてハブを組み立て、一覧と埋め込みの URL が動くか確かめる（公開はしない）
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  kit:
+    name: shopify-demo-kit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: npm run typecheck -w @anddtokyo/shopify-demo-kit
+      - run: npm test -w @anddtokyo/shopify-demo-kit
+      - run: npm run build -w @anddtokyo/shopify-demo-kit
+      - name: 配る中身を確かめる
+        run: npm pack --dry-run -w @anddtokyo/shopify-demo-kit
+      - name: ハブの型
+        run: npx tsc -p hub/tsconfig.json
+
+  sample:
+    name: 見本のアプリ（共通ワークフロー）
+    permissions:
+      contents: read
+      packages: read
+    uses: ./.github/workflows/demo-storybook.yml
+    with:
+      app_slug: sample
+      working_directory: examples/sample-app
+      # 見本は shopify-demo-kit をこのリポジトリの中から入れる（アプリは GitHub Packages から入れる）
+      prepare_command: npm ci && npm run build -w @anddtokyo/shopify-demo-kit
+      preview: false
+
+  hub:
+    name: ハブ（見本を載せて組み立て）
+    needs: sample
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - uses: actions/download-artifact@v7
+        with:
+          name: demo-storybook
+          path: sample-build
+      - name: 組み立てる
+        env:
+          DEMO_LOCAL_APPS: sample=${{ github.workspace }}/sample-build
+        working-directory: hub
+        run: |
+          node scripts/assemble.mjs fetch
+          node scripts/assemble.mjs check
+          DEMO_APPS=sample npm run build
+          node scripts/assemble.mjs compose
+      - name: 一覧と埋め込みの URL が動くか
+        working-directory: hub
+        run: |
+          npx playwright install --with-deps chromium
+          node scripts/smoke.mjs sample change-threshold--demo
+          node scripts/smoke.mjs sample polaris-form--demo
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: hub-site
+          path: |
+            hub/site/
+            hub/smoke-hub.png

@@ -1,0 +1,12 @@
+{
+  "$comment": "公開するサイト全体の決まり。frameAncestors はデモを埋め込んでよいページの元（ヘルプ・and.d サイトと、そのプレビュー）。足すときはここに書く。",
+  "frameAncestors": [
+    "'self'",
+    "https://help.amp.tokyo",
+    "https://and-d.tokyo",
+    "https://www.and-d.tokyo",
+    "https://andd-web.pages.dev",
+    "https://*.andd-web.pages.dev",
+    "http://localhost:*"
+  ]
+}
